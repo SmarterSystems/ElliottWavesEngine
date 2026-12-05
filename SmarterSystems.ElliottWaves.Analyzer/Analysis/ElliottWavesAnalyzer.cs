@@ -83,6 +83,8 @@ namespace SmarterSystems.ElliottWaves.Analyzer.Analysis
             // 7a. Rank preferred vs alternate counts by guideline score
             RankCountsByGuidelineScore(cycleWaves);
 
+            AdoptTerminalSubWaveTargetsForPrimaryWaves(cycleWaves);
+
             // 8. Align Cycle retracement projections to the Primary sub-wave target.
             //    The Cycle wave's endpoint equals the terminal sub-wave's endpoint,
             //    so the Cycle projection should target the nearest fib retracement
@@ -584,6 +586,59 @@ namespace SmarterSystems.ElliottWaves.Analyzer.Analysis
             WaveNumber.A or WaveNumber.B or WaveNumber.C or
             WaveNumber.D or WaveNumber.E or
             WaveNumber.W or WaveNumber.X1 or WaveNumber.Y or WaveNumber.X2 or WaveNumber.Z;
+
+        private static void AdoptTerminalSubWaveTargetsForPrimaryWaves(List<ElliottWave> cycleWaves)
+        {
+            foreach (var primaryWave in cycleWaves.Where(c => c.SubWaves != null).SelectMany(c => c.SubWaves))
+                AdoptTerminalSubWaveTargets(primaryWave);
+        }
+
+        private static void AdoptTerminalSubWaveTargets(ElliottWave parent)
+        {
+            if (!parent.IsInProgress || parent.Projection?.Targets is not { Count: > 0 } parentTargets)
+                return;
+
+            var subWave = parent.SubWaves?.LastOrDefault();
+            if (subWave is not { IsInProgress: true } || !EndsItsParent(subWave))
+                return;
+            if (subWave.Projection?.Targets is not { Count: > 0 })
+                return;
+
+            var reachableTargets = subWave.Projection.Targets
+                .Where(t => IsWithinInvalidation(parent, t.Price))
+                .ToList();
+            if (reachableTargets.Count == 0)
+                return;
+
+            var referenceTarget = parentTargets[0];
+            var referenceLogLength = WaveMath.LogDistance(parent.StartPoint.Price, referenceTarget.Price)
+                / referenceTarget.FibonacciLevel;
+            var probabilitySum = reachableTargets.Sum(t => t.Probability);
+
+            parent.Projection.Targets = reachableTargets.Select(t => new Target
+            {
+                Price = t.Price,
+                FibonacciLevel = Math.Round(
+                    WaveMath.LogDistance(parent.StartPoint.Price, t.Price) / referenceLogLength, 4),
+                Probability = Math.Round(t.Probability / probabilitySum, 4)
+            }).ToList();
+        }
+
+        private static bool IsWithinInvalidation(ElliottWave parent, decimal price)
+        {
+            if (parent.Label is not (WaveNumber.Two or WaveNumber.Four or WaveNumber.B)
+                || parent.Projection.InvalidationPoint is not { } invalidation)
+                return true;
+
+            return Math.Sign(price - invalidation) == Math.Sign(parent.StartPoint.Price - invalidation);
+        }
+
+        private static bool EndsItsParent(ElliottWave subWave) => subWave.Label switch
+        {
+            WaveNumber.Five or WaveNumber.E or WaveNumber.Z => true,
+            WaveNumber.C => subWave.PatternType != PatternType.Triangle,
+            _ => false
+        };
 
         /// <summary>
         /// Align the Cycle wave's retracement projection to match the Primary sub-wave target.

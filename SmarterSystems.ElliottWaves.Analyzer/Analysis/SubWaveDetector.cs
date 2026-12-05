@@ -965,12 +965,15 @@ namespace SmarterSystems.ElliottWaves.Analyzer.Analysis
                     parent.StartPoint, WaveNumber.A, degree, null, PatternType.ZigZag)];
             }
 
-            var pivots = new List<PivotPoint> { w0, waveA };
-            var justifications = new List<FibonacciJustification> { null };
-
             // Find Wave B — absolute countertrend extreme confirmed by recovery.
             var waveB = FindConfirmedExtreme(candles, waveA, !isUptrend,
                 waveA.Index + 1, endIdx);
+
+            if (waveB != null)
+                (waveA, waveB) = MoveWaveAToExtremeBeforeWaveB(candles, waveA, waveB, startIdx, endIdx, isUptrend);
+
+            var pivots = new List<PivotPoint> { w0, waveA };
+            var justifications = new List<FibonacciJustification> { null };
 
             if (waveB == null)
             {
@@ -1002,6 +1005,20 @@ namespace SmarterSystems.ElliottWaves.Analyzer.Analysis
                 inProgressLabel: WaveNumber.C,
                 inProgressProjection: cProj,
                 inProgressStart: waveB);
+        }
+
+        private static (PivotPoint WaveA, PivotPoint WaveB) MoveWaveAToExtremeBeforeWaveB(
+            List<Ohlcv> candles, PivotPoint waveA, PivotPoint waveB,
+            int startIdx, int endIdx, bool isUptrend)
+        {
+            var extremeBeforeB = PivotScanner.FindAbsoluteExtreme(candles, findHigh: isUptrend,
+                fromIndex: startIdx + 1, toIndex: waveB.Index);
+            if (!WaveMath.ExceedsInDirection(extremeBeforeB.Price, waveA.Price, isUptrend))
+                return (waveA, waveB);
+
+            var waveBAfterExtreme = FindConfirmedExtreme(candles, extremeBeforeB, !isUptrend,
+                extremeBeforeB.Index + 1, endIdx);
+            return (extremeBeforeB, waveBAfterExtreme);
         }
 
         // ══════════════════════════════════════════════════

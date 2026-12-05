@@ -12,7 +12,10 @@ namespace SmarterSystems.ElliottWaves.Validation
     /// </summary>
     public abstract class RegressionTestBase
     {
-        protected static ElliottWavesAnalysis LoadAndAnalyze(string symbol)
+        protected static ElliottWavesAnalysis LoadAndAnalyze(string symbol) =>
+            new ElliottWavesAnalyzer().Analyze(LoadCandles(symbol));
+
+        protected static List<Ohlcv> LoadCandles(string symbol)
         {
             var path = TestDataPath.ChartDataFile(symbol);
             if (!File.Exists(path))
@@ -27,7 +30,7 @@ namespace SmarterSystems.ElliottWaves.Validation
             {
                 PropertyNameCaseInsensitive = true
             });
-            return new ElliottWavesAnalyzer().Analyze(data!);
+            return data!;
         }
 
         protected static void AssertPoint(PivotPoint actual, DateTime expectedTime, decimal expectedPrice, string context)
