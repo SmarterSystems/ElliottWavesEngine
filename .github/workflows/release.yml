@@ -9,7 +9,7 @@ on:
       ref:
         description: 'Tag or branch to release from (used as informational label only; csproj <Version> drives the package version)'
         required: false
-        default: 'v1.1.0'
+        default: 'v1.1.1'
 
 jobs:
   publish:
